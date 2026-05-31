@@ -1,0 +1,486 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>MoodForge — Compositor Musical</title>
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;600;700;900&display=swap" rel="stylesheet">
+  <style>
+    *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+    :root {
+      --bg: #07070f;
+      --s1: rgba(255,255,255,0.04);
+      --s2: rgba(255,255,255,0.08);
+      --border: rgba(255,255,255,0.09);
+      --text: #e2e8f0;
+      --dim: #64748b;
+      --r: 12px;
+    }
+    body {
+      font-family: 'Inter', system-ui, sans-serif;
+      background: var(--bg); color: var(--text);
+      min-height: 100vh; overflow-x: hidden;
+    }
+    body::before {
+      content: ''; position: fixed; inset: 0; pointer-events: none; z-index: 0;
+      background:
+        radial-gradient(ellipse at 15% 60%, rgba(124,58,237,.07) 0%,transparent 55%),
+        radial-gradient(ellipse at 85% 20%, rgba(37,99,235,.06) 0%,transparent 55%),
+        radial-gradient(ellipse at 50% 95%, rgba(16,185,129,.05) 0%,transparent 50%);
+    }
+    .wrap { max-width: 1140px; margin: 0 auto; padding: 0 20px; position: relative; z-index: 1; }
+
+    /* Header */
+    header { padding: 44px 0 28px; text-align: center; border-bottom: 1px solid var(--border); margin-bottom: 40px; }
+    .logo {
+      font-size: clamp(1.9rem,5vw,2.6rem); font-weight: 900; letter-spacing: -.03em;
+      background: linear-gradient(135deg,#a78bfa,#60a5fa,#34d399);
+      -webkit-background-clip: text; -webkit-text-fill-color: transparent; background-clip: text;
+      margin-bottom: 8px;
+    }
+    .subtitle { color: var(--dim); font-size: .8rem; letter-spacing: .12em; text-transform: uppercase; }
+
+    /* Step labels */
+    .step { font-size: .7rem; font-weight: 700; letter-spacing: .1em; text-transform: uppercase; color: var(--dim); margin-bottom: 14px; }
+
+    /* Category grid — 4 or 5 cols */
+    .cat-grid {
+      display: grid; grid-template-columns: repeat(5,1fr); gap: 10px; margin-bottom: 4px;
+    }
+    @media(max-width:860px){ .cat-grid { grid-template-columns: repeat(3,1fr); } }
+    @media(max-width:560px){ .cat-grid { grid-template-columns: repeat(2,1fr); } }
+
+    .ccard {
+      background: var(--s1); border: 1.5px solid var(--border);
+      border-radius: var(--r); padding: 14px 8px 12px;
+      cursor: pointer; text-align: center;
+      transition: border-color .2s, background .2s, transform .2s, box-shadow .2s;
+      user-select: none;
+    }
+    .ccard:hover {
+      border-color: var(--cc); background: rgba(var(--cc-rgb),.1);
+      transform: translateY(-3px);
+    }
+    .ccard.sel {
+      border-color: var(--cc); background: rgba(var(--cc-rgb),.16);
+      box-shadow: 0 0 0 1.5px var(--cc), 0 6px 22px rgba(var(--cc-rgb),.28);
+    }
+    .cc-emoji { font-size: 1.8rem; display: block; margin-bottom: 7px; }
+    .cc-name  { font-size: .82rem; font-weight: 700; }
+
+    /* Sub-emotion panel */
+    .sub-panel {
+      background: var(--s1); border: 1px solid var(--border);
+      border-radius: var(--r); padding: 20px;
+      margin: 12px 0 32px; display: none;
+      animation: fadeIn .3s ease;
+    }
+    .sub-panel.open { display: block; }
+    @keyframes fadeIn { from{opacity:0;transform:translateY(-8px)} to{opacity:1;transform:none} }
+
+    .sub-panel-header {
+      display: flex; align-items: center; gap: 12px; margin-bottom: 16px;
+    }
+    .sub-panel-emoji { font-size: 2rem; }
+    .sub-panel-title { font-size: 1rem; font-weight: 700; }
+    .sub-panel-count { font-size: .75rem; color: var(--dim); }
+
+    /* Sub-emotions grid */
+    .sub-grid {
+      display: grid; grid-template-columns: repeat(5,1fr); gap: 6px;
+    }
+    @media(max-width:860px){ .sub-grid { grid-template-columns: repeat(3,1fr); } }
+    @media(max-width:560px){ .sub-grid { grid-template-columns: repeat(2,1fr); } }
+
+    .schip {
+      padding: 8px 10px; border-radius: 8px; cursor: pointer;
+      background: var(--s1); border: 1px solid var(--border);
+      transition: all .18s; user-select: none;
+    }
+    .schip:hover { background: rgba(var(--cc-rgb),.12); border-color: rgba(var(--cc-rgb),.5); }
+    .schip.sel {
+      background: rgba(var(--cc-rgb),.2); border-color: var(--cc);
+      box-shadow: 0 0 0 1px var(--cc);
+    }
+    .schip-num  { font-size: .62rem; color: var(--dim); display: block; margin-bottom: 2px; }
+    .schip-name { font-size: .78rem; font-weight: 600; }
+    .schip-bpm  { font-size: .65rem; color: var(--dim); }
+
+    /* Bars */
+    .bars-row { display: flex; gap: 8px; flex-wrap: wrap; margin-bottom: 32px; }
+    .bars-btn {
+      padding: 9px 24px; border-radius: 999px;
+      border: 1.5px solid var(--border); background: var(--s1);
+      color: var(--dim); font: 600 .85rem 'Inter',sans-serif; cursor: pointer; transition: all .2s;
+    }
+    .bars-btn:hover { border-color: rgba(167,139,250,.5); color: var(--text); }
+    .bars-btn.active { background: rgba(167,139,250,.14); border-color: #a78bfa; color: #a78bfa; }
+
+    /* Compose button */
+    .compose-center { text-align: center; margin-bottom: 52px; }
+    #compor-btn {
+      padding: 17px 60px; font: 700 1rem 'Inter',sans-serif;
+      letter-spacing: .1em; text-transform: uppercase;
+      border: none; border-radius: 999px; cursor: pointer;
+      background: linear-gradient(135deg,#7c3aed,#2563eb); color: #fff;
+      position: relative; overflow: hidden;
+      transition: transform .25s, box-shadow .25s, opacity .25s;
+    }
+    #compor-btn:disabled { opacity: .28; cursor: not-allowed; }
+    #compor-btn:not(:disabled):hover { transform: translateY(-3px); box-shadow: 0 14px 36px rgba(124,58,237,.45); }
+    #compor-btn.loading::after {
+      content: ''; position: absolute; top:0; left:-100%; width:100%; height:100%;
+      background: linear-gradient(90deg,transparent,rgba(255,255,255,.22),transparent);
+      animation: shimmer .9s infinite;
+    }
+    @keyframes shimmer { to { left:100%; } }
+
+    /* Result */
+    #resultado { animation: slideUp .45s ease; }
+    @keyframes slideUp { from{opacity:0;transform:translateY(24px)} to{opacity:1;transform:none} }
+    .hidden { display: none !important; }
+
+    .res-header {
+      display: flex; align-items: center; gap: 18px; flex-wrap: wrap;
+      background: var(--s1); border: 1px solid var(--border);
+      border-radius: var(--r); padding: 22px 26px; margin-bottom: 24px;
+    }
+    .res-emoji { font-size: 3rem; flex-shrink: 0; }
+    .res-info  { flex: 1; min-width: 160px; }
+    .res-nome  { font-size: 1.45rem; font-weight: 800; margin-bottom: 4px; }
+    .res-desc  { color: var(--dim); font-size: .85rem; }
+
+    .dl-btn {
+      padding: 11px 26px; border-radius: 999px;
+      background: rgba(52,211,153,.1); border: 1.5px solid #34d399; color: #34d399;
+      text-decoration: none; font: 600 .85rem 'Inter',sans-serif;
+      transition: all .2s; white-space: nowrap; flex-shrink: 0;
+    }
+    .dl-btn:hover { background: rgba(52,211,153,.22); transform: translateY(-2px); box-shadow: 0 8px 20px rgba(52,211,153,.2); }
+
+    .params-grid { display: grid; grid-template-columns: repeat(auto-fit,minmax(180px,1fr)); gap: 10px; margin-bottom: 22px; }
+    .pcard { background: var(--s1); border: 1px solid var(--border); border-radius: var(--r); padding: 14px 18px; }
+    .pcard-label { font-size: .68rem; font-weight: 700; letter-spacing: .08em; text-transform: uppercase; color: var(--dim); margin-bottom: 5px; }
+    .pcard-val   { font-size: 1.1rem; font-weight: 700; }
+    .pcard-unit  { font-size: .75rem; color: var(--dim); margin-left: 3px; }
+
+    .ind-row   { display: flex; align-items: center; gap: 12px; margin-bottom: 9px; }
+    .ind-label { font-size: .75rem; color: var(--dim); width: 130px; flex-shrink: 0; }
+    .ind-track { flex: 1; height: 5px; background: rgba(255,255,255,.06); border-radius: 3px; overflow: hidden; }
+    .ind-fill  { height: 100%; border-radius: 3px; transition: width 1s ease; }
+    .ind-pct   { font-size: .75rem; color: var(--dim); width: 34px; text-align: right; flex-shrink: 0; }
+
+    .sec-title { font-size: .7rem; font-weight: 700; letter-spacing: .1em; text-transform: uppercase; color: var(--dim); margin-bottom: 10px; }
+    .roll-wrap { margin-bottom: 24px; }
+    #piano-roll { width:100%; height:190px; border-radius:var(--r); border:1px solid var(--border); display:block; }
+
+    .chords-wrap { margin-bottom: 52px; }
+    .chords-list { display: flex; flex-wrap: wrap; gap: 7px; }
+    .chord-chip  { padding: 7px 14px; border-radius: 8px; background: var(--s1); border: 1px solid var(--border); font-size: .78rem; }
+    .chord-grau  { font-weight: 700; margin-right: 5px; }
+    .chord-notas { color: var(--dim); font-size: .7rem; }
+
+    .notice {
+      background: rgba(245,158,11,.07); border: 1px solid rgba(245,158,11,.2);
+      border-radius: 9px; padding: 11px 16px; font-size: .8rem; color: #fbbf24; margin-bottom: 28px;
+    }
+
+    .ind-section { margin-bottom: 22px; }
+  </style>
+</head>
+<body>
+<div class="wrap">
+  <header>
+    <div class="logo">🎵 MoodForge</div>
+    <p class="subtitle">800 composicoes · 20 emocoes · 40 variacoes cada</p>
+  </header>
+
+  {% if not midi_ok %}
+  <div class="notice">
+    Biblioteca <strong>midiutil</strong> nao instalada — sem exportacao MIDI.
+    Instale: <code>pip install midiutil</code>
+  </div>
+  {% endif %}
+
+  <main>
+    <!-- Step 1 -->
+    <p class="step">1 — Escolha a emocao principal</p>
+    <div class="cat-grid" id="cat-grid"></div>
+
+    <!-- Sub-emotion panel -->
+    <div class="sub-panel" id="sub-panel">
+      <div class="sub-panel-header">
+        <span class="sub-panel-emoji" id="sp-emoji"></span>
+        <div>
+          <div class="sub-panel-title" id="sp-title"></div>
+          <div class="sub-panel-count">40 variacoes disponiveis</div>
+        </div>
+      </div>
+      <div class="sub-grid" id="sub-grid"></div>
+    </div>
+
+    <!-- Step 2 -->
+    <p class="step">2 — Numero de compassos</p>
+    <div class="bars-row">
+      <button class="bars-btn" data-v="8">8</button>
+      <button class="bars-btn active" data-v="16">16</button>
+      <button class="bars-btn" data-v="24">24</button>
+      <button class="bars-btn" data-v="32">32</button>
+    </div>
+
+    <div class="compose-center">
+      <button id="compor-btn" disabled>🎼 &nbsp; COMPOR</button>
+    </div>
+
+    <!-- Resultado -->
+    <section id="resultado" class="hidden">
+      <div class="res-header" id="res-header">
+        <span class="res-emoji" id="r-emoji"></span>
+        <div class="res-info">
+          <div class="res-nome" id="r-nome"></div>
+          <div class="res-desc" id="r-desc"></div>
+        </div>
+        <a id="dl-btn" class="dl-btn hidden" href="#" download>⬇ Baixar MIDI</a>
+      </div>
+
+      <div class="params-grid" id="params-grid"></div>
+      <div class="ind-section" id="ind-section"></div>
+
+      <div class="roll-wrap">
+        <p class="sec-title">Piano Roll — Melodia</p>
+        <canvas id="piano-roll"></canvas>
+      </div>
+
+      <div class="chords-wrap">
+        <p class="sec-title">Progressao de Acordes</p>
+        <div class="chords-list" id="chords-list"></div>
+      </div>
+    </section>
+  </main>
+</div>
+
+<script>
+const CATS = {{ categorias | tojson }};
+
+let selCat  = null;
+let selSub  = null;
+let selBars = 16;
+let lastData = null;
+
+function hexRgb(h) {
+  return [1,3,5].map(i => parseInt(h.slice(i,i+2),16)).join(',');
+}
+
+// ── Build category cards ───────────────────────────────────────────────────
+(function buildCats() {
+  const g = document.getElementById('cat-grid');
+  for (const [id, cat] of Object.entries(CATS)) {
+    const el = document.createElement('div');
+    el.className = 'ccard';
+    el.dataset.id = id;
+    el.style.setProperty('--cc',     cat.cor);
+    el.style.setProperty('--cc-rgb', hexRgb(cat.cor));
+    el.innerHTML = `<span class="cc-emoji">${cat.emoji}</span><div class="cc-name">${cat.nome}</div>`;
+    el.addEventListener('click', () => openCategory(id, el));
+    g.appendChild(el);
+  }
+})();
+
+function openCategory(id, el) {
+  document.querySelectorAll('.ccard').forEach(c => c.classList.remove('sel'));
+  el.classList.add('sel');
+  selCat = id;
+  selSub = null;
+  updateComposeBtn();
+
+  const cat = CATS[id];
+  const panel = document.getElementById('sub-panel');
+  const grid  = document.getElementById('sub-grid');
+
+  document.getElementById('sp-emoji').textContent = cat.emoji;
+  document.getElementById('sp-title').textContent = cat.nome + ' — escolha a variacao';
+  panel.style.setProperty('--cc',     cat.cor);
+  panel.style.setProperty('--cc-rgb', hexRgb(cat.cor));
+
+  grid.innerHTML = '';
+  cat.subs.forEach((s, idx) => {
+    const chip = document.createElement('div');
+    chip.className = 'schip';
+    chip.dataset.idx = idx;
+    chip.innerHTML = `
+      <span class="schip-num">#${String(idx+1).padStart(2,'0')}</span>
+      <div class="schip-name">${s.nome}</div>
+      <div class="schip-bpm">${s.bpm} BPM</div>`;
+    chip.title = s.desc;
+    chip.addEventListener('click', () => {
+      grid.querySelectorAll('.schip').forEach(c => c.classList.remove('sel'));
+      chip.classList.add('sel');
+      selSub = idx;
+      updateComposeBtn();
+    });
+    grid.appendChild(chip);
+  });
+
+  panel.classList.add('open');
+  setTimeout(() => panel.scrollIntoView({behavior:'smooth', block:'nearest'}), 80);
+}
+
+// ── Bars buttons ───────────────────────────────────────────────────────────
+document.querySelectorAll('.bars-btn').forEach(btn => {
+  btn.addEventListener('click', () => {
+    document.querySelectorAll('.bars-btn').forEach(b => b.classList.remove('active'));
+    btn.classList.add('active');
+    selBars = parseInt(btn.dataset.v);
+  });
+});
+
+function updateComposeBtn() {
+  document.getElementById('compor-btn').disabled = (selCat === null || selSub === null);
+}
+
+// ── Compose ────────────────────────────────────────────────────────────────
+document.getElementById('compor-btn').addEventListener('click', async () => {
+  if (selCat === null || selSub === null) return;
+  const btn = document.getElementById('compor-btn');
+  btn.classList.add('loading');
+  btn.innerHTML = '🎵 &nbsp; Compondo...';
+  btn.disabled = true;
+
+  try {
+    const res = await fetch('/api/compor', {
+      method: 'POST',
+      headers: {'Content-Type':'application/json'},
+      body: JSON.stringify({categoria: selCat, sub_idx: selSub, compassos: selBars})
+    });
+    if (!res.ok) throw new Error('Erro servidor');
+    const data = await res.json();
+    lastData = data;
+    renderResultado(data);
+  } catch (e) {
+    alert('Erro ao compor. Verifique se o servidor esta rodando.');
+  } finally {
+    btn.classList.remove('loading');
+    btn.innerHTML = '🎼 &nbsp; COMPOR';
+    btn.disabled = false;
+  }
+});
+
+// ── Render result ──────────────────────────────────────────────────────────
+function renderResultado(data) {
+  const {params, melodia, progressao, midi_url} = data;
+
+  document.getElementById('r-emoji').textContent = params.emoji;
+  document.getElementById('r-nome').textContent  = params.nome;
+  document.getElementById('r-nome').style.color  = params.cor;
+  document.getElementById('r-desc').textContent  = params.descricao;
+  document.getElementById('res-header').style.borderColor = params.cor + '55';
+
+  const dlBtn = document.getElementById('dl-btn');
+  if (midi_url) {
+    dlBtn.href     = midi_url;
+    dlBtn.download = `moodforge_${params.nome.toLowerCase().replace(/\s+/g,'_')}.mid`;
+    dlBtn.classList.remove('hidden');
+  } else {
+    dlBtn.classList.add('hidden');
+  }
+
+  document.getElementById('params-grid').innerHTML = [
+    {l:'Tonalidade', v:`${params.tonica} ${params.escala}`, u:'',    c:params.cor},
+    {l:'Andamento',  v:params.bpm,                          u:'BPM', c:''},
+    {l:'Progressao', v:params.progressao,                   u:'',    c:''},
+    {l:'Notas',      v:melodia.length,                      u:'notas',c:''},
+  ].map(p=>`<div class="pcard">
+      <div class="pcard-label">${p.l}</div>
+      <div class="pcard-val" style="${p.c?`color:${p.c}`:''}">
+        ${p.v}<span class="pcard-unit">${p.u}</span></div></div>`).join('');
+
+  document.getElementById('ind-section').innerHTML = [
+    {l:'Densidade',        v:params.densidade,       c:'#34d399'},
+    {l:'Variacao Ritmica', v:params.variacao_ritmo,  c:'#f59e0b'},
+    {l:'Dissonancia',      v:params.dissonancia,     c:'#ef4444'},
+    {l:'Volume',           v:params.volume,          c:params.cor},
+  ].map(i=>`<div class="ind-row">
+      <span class="ind-label">${i.l}</span>
+      <div class="ind-track">
+        <div class="ind-fill" style="width:${i.v*100}%;background:${i.c};box-shadow:0 0 6px ${i.c}88;"></div>
+      </div>
+      <span class="ind-pct">${Math.round(i.v*100)}%</span></div>`).join('');
+
+  drawPianoRoll(melodia, params.cor);
+
+  document.getElementById('chords-list').innerHTML =
+    progressao.slice(0,16).map(([g,ns],i)=>{
+      const alpha = i%2===0?'22':'11';
+      return `<div class="chord-chip" style="border-color:${params.cor}44;background:${params.cor}${alpha}">
+        <span class="chord-grau" style="color:${params.cor}">${g}</span>
+        <span class="chord-notas">${ns.join(' ')}</span></div>`;
+    }).join('');
+
+  const sec = document.getElementById('resultado');
+  sec.classList.remove('hidden');
+  setTimeout(()=>sec.scrollIntoView({behavior:'smooth',block:'start'}),100);
+}
+
+// ── Piano Roll ─────────────────────────────────────────────────────────────
+function drawPianoRoll(melodia, cor) {
+  const canvas = document.getElementById('piano-roll');
+  const W = canvas.offsetWidth || 900;
+  canvas.width = W;
+  const H = canvas.height;
+  const ctx = canvas.getContext('2d');
+
+  ctx.fillStyle = '#0a0a16';
+  ctx.fillRect(0, 0, W, H);
+
+  if (!melodia.length) return;
+
+  const notes = melodia.map(n=>n[0]);
+  const nMin = Math.min(...notes) - 1;
+  const nMax = Math.max(...notes) + 2;
+  const nRng = nMax - nMin;
+  const tMax = Math.max(...melodia.map(n=>n[1]+n[2]));
+  if (nRng===0 || tMax===0) return;
+
+  const noteH = Math.max(4, H / nRng);
+
+  ctx.lineWidth = 1;
+  ctx.strokeStyle = 'rgba(255,255,255,0.04)';
+  for (let i=0;i<=nRng;i++){
+    const y = H-(i/nRng)*H;
+    ctx.beginPath(); ctx.moveTo(0,y); ctx.lineTo(W,y); ctx.stroke();
+  }
+  for (let b=0;b<=Math.ceil(tMax);b++){
+    const x = (b/tMax)*W;
+    ctx.strokeStyle = b%4===0?'rgba(255,255,255,0.13)':'rgba(255,255,255,0.04)';
+    ctx.lineWidth   = b%4===0?1.5:0.5;
+    ctx.beginPath(); ctx.moveTo(x,0); ctx.lineTo(x,H); ctx.stroke();
+  }
+
+  melodia.forEach(([nota,inicio,dur])=>{
+    const x = (inicio/tMax)*W;
+    const y = H - ((nota-nMin+0.5)/nRng)*H;
+    const w = Math.max(3,(dur/tMax)*W-1.5);
+    const h = Math.max(3,noteH-1.5);
+    const g = ctx.createLinearGradient(x,0,x+w,0);
+    g.addColorStop(0,cor);
+    g.addColorStop(1,cor+'aa');
+    ctx.shadowColor = cor; ctx.shadowBlur = 7;
+    ctx.fillStyle = g;
+    ctx.beginPath();
+    if (ctx.roundRect) ctx.roundRect(x,y-h/2,w,h,2);
+    else               ctx.rect(x,y-h/2,w,h);
+    ctx.fill();
+  });
+  ctx.shadowBlur = 0;
+}
+
+let rzTimer;
+window.addEventListener('resize', ()=>{
+  clearTimeout(rzTimer);
+  rzTimer = setTimeout(()=>{
+    if (lastData) drawPianoRoll(lastData.melodia, lastData.params.cor);
+  }, 150);
+});
+</script>
+</body>
+</html>
